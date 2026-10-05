@@ -61,8 +61,19 @@ namespace Iris.Iml
             var element = new ImlElement { TagName = tagName, SourceLine = GetLineNumber(tagStart) };
 
             // Parse attributes
+            int attrGuard = -1;
             while (true)
             {
+                // Zero-progress guard: a malformed tag (e.g. missing '>' before
+                // the next '<') would otherwise spin here forever allocating,
+                // ending in a Mono stack overflow (SIGABRT) that kills the game.
+                // Fail fast with a precise location instead — like a real XML parser.
+                if (_position == attrGuard)
+                    throw new ImlParseException(
+                        $"Malformed attributes on <{tagName}> at line {GetLineNumber(_position)}: " +
+                        $"parser made no progress (missing '>' or unparsable attribute).");
+                attrGuard = _position;
+
                 SkipWhitespace();
                 if (Peek() == '\0' || _position >= _content.Length)
                     break;
@@ -94,8 +105,17 @@ namespace Iris.Iml
 
             // Parse child elements
             var children = new List<object>();
+            int childGuard = -1;
             while (true)
             {
+                // Zero-progress guard (same rationale as the attribute loop):
+                // EOF or an orphan closing tag must not spin forever.
+                if (_position == childGuard)
+                    throw new ImlParseException(
+                        $"Malformed children of <{tagName}> at line {GetLineNumber(_position)}: " +
+                        $"parser made no progress (unclosed or mismatched tag).");
+                childGuard = _position;
+
                 SkipWhitespaceAndComments();
                 if (_position >= _content.Length || Match("</" + tagName + ">"))
                     break;

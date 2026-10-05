@@ -552,11 +552,22 @@ namespace Iris.Iml
                 else
                     _layout.BeginVertical(containerStyle, options.ToArray());
                 GUI.backgroundColor = prevBg;
+
+                // margin 支持（适配层无 GUIStyle 通道）：水平容器用 Space 实现
+                // 左缩进（树形缩进等场景）；垂直容器同样在开头插入间距。
+                if (style.Setters.TryGetValue("margin", out var marginStr) &&
+                    int.TryParse(marginStr, out var margin) && margin > 0)
+                {
+                    _layout.Space(margin);
+                }
             }
             else
             {
                 var bgHex = GetStyleString(style, "background", "");
-                var gs = !string.IsNullOrEmpty(bgHex) ? BuildGuiStyle(style, element) : null;
+                // margin 也需要构建 GUIStyle（即使无背景），否则缩进样式丢失
+                var hasMargin = style.Setters.TryGetValue("margin", out var mStr) &&
+                                int.TryParse(mStr, out var mVal) && mVal > 0;
+                var gs = (!string.IsNullOrEmpty(bgHex) || hasMargin) ? BuildGuiStyle(style, element) : null;
 
                 if (isHorizontal)
                     GUILayout.BeginHorizontal(gs ?? GUI.skin.box, options.ToArray());
@@ -821,8 +832,17 @@ namespace Iris.Iml
             var command = element.GetString("command");
             var style = GetEffectiveStyle(element);
 
+            // 自定义样式（background/align/padding/radius 等）在 _layout 适配层
+            // 没有通道（只会映射成内置 primary/element），此时绕过适配层直接
+            // 用 BuildGuiStyle 走 GUILayout，保证如搜索结果卡片的自定义外观生效。
+            bool hasCustomStyle =
+                style.Setters.ContainsKey("background") ||
+                style.Setters.ContainsKey("align") ||
+                style.Setters.ContainsKey("padding") ||
+                style.Setters.ContainsKey("radius");
+
             bool clicked;
-            if (_layout != null)
+            if (_layout != null && !hasCustomStyle)
             {
                 var prevBg = GUI.backgroundColor;
                 var prevContent = GUI.contentColor;
@@ -836,8 +856,10 @@ namespace Iris.Iml
             }
             else
             {
-                var gs = BuildGuiStyle(style, element);
-                clicked = GUILayout.Button(text, gs, GetStyleOptions(style));
+                var gs = hasCustomStyle ? BuildGuiStyle(style, element) : null;
+                clicked = gs != null
+                    ? GUILayout.Button(text, gs, GetStyleOptions(style))
+                    : GUILayout.Button(text);
             }
 
             if (clicked)
@@ -1050,6 +1072,20 @@ namespace Iris.Iml
         {
             var valueBinding = element.GetExpression("value");
             var onSubmit = element.GetString("on-text-submit");
+            var onChanged = element.GetString("on-changed");
+            // placeholder 提示文本（value 为空时显示的灰色提示）。
+            // hint 可能是 {…} 表达式（如 localize('…')），GetString 拿不到，
+            // 需回退到对 Expression 求值。
+            var hintText = element.GetString("hint");
+            if (string.IsNullOrEmpty(hintText))
+            {
+                var hintExpr = element.GetExpression("hint");
+                if (!string.IsNullOrEmpty(hintExpr))
+                {
+                    try { hintText = _evaluator.Evaluate(hintExpr)?.ToString(); }
+                    catch { hintText = null; }
+                }
+            }
 
             string currentValue = "";
             if (!string.IsNullOrEmpty(valueBinding))
@@ -1068,7 +1104,12 @@ namespace Iris.Iml
                     GUI.backgroundColor = GetColor(bgHex);
                 if (style.Setters.TryGetValue("color", out var colorHex))
                     GUI.contentColor = GetColor(colorHex);
-                newValue = _layout.TextField(currentValue);
+                // 宽度控制：width 属性（数字像素），未指定时撑满
+                int? fixedWidth = null;
+                var widthStr = element.GetString("width");
+                if (!string.IsNullOrEmpty(widthStr) && int.TryParse(widthStr, out int w) && w > 0)
+                    fixedWidth = w;
+                newValue = _layout.TextField(currentValue, hintText, fixedWidth);
                 GUI.backgroundColor = prevBg;
                 GUI.contentColor = prevContent;
             }
@@ -1079,8 +1120,14 @@ namespace Iris.Iml
                 var borderHex = GetStyleString(style, "borderColor", "#222326");
                 var focusHex = GetStyleString(style, "focusBorder", "#D973A5");
                 var colorHex = GetStyleString(style, "color", "#E9ECEF");
+                var hintColorHex = GetStyleString(style, "hintColor", "#6B7075");
                 int radius = GetStyleInt(style, "radius", 8);
                 int borderWidth = GetStyleInt(style, "borderWidth", 1);
+                // 宽度控制：默认撑满；指定 width（数字，像素）时用固定宽度
+                int? fixedWidth = null;
+                var widthStr = element.GetString("width");
+                if (!string.IsNullOrEmpty(widthStr) && int.TryParse(widthStr, out int w) && w > 0)
+                    fixedWidth = w;
 
                 Color bg = GetColor(bgHex);
                 Color borderCol = GetColor(borderHex);
@@ -1099,13 +1146,31 @@ namespace Iris.Iml
                 gs.padding = new RectOffset(6, 6, 4, 4);
 
                 GUI.changed = false;
-                newValue = GUILayout.TextField(currentValue, gs, GUILayout.ExpandWidth(true));
+                var widthOpt = fixedWidth.HasValue
+                    ? GUILayout.Width(fixedWidth.Value)
+                    : GUILayout.ExpandWidth(true);
+                newValue = GUILayout.TextField(currentValue, gs, widthOpt);
                 if (!GUI.changed)
                     newValue = null;
+
+                // placeholder：无输入且无焦点时叠加灰色提示文本
+                if (hintText != null && hintText.Length > 0 && currentValue.Length == 0)
+                {
+                    var hintStyle = new GUIStyle(gs);
+                    hintStyle.normal.textColor = hintStyle.hover.textColor =
+                        hintStyle.active.textColor = hintStyle.focused.textColor = GetColor(hintColorHex);
+                    var rect = GUILayoutUtility.GetLastRect();
+                    if (rect.height > 0)
+                        GUI.Label(rect, hintText, hintStyle);
+                }
             }
 
-            if (newValue != null && !string.IsNullOrEmpty(valueBinding))
+            bool changed = newValue != null;
+            if (changed && !string.IsNullOrEmpty(valueBinding))
                 SetContextValue(valueBinding, newValue);
+
+            if (changed && !string.IsNullOrEmpty(onChanged))
+                ScheduleEffect(() => InvokeHandler(onChanged, newValue));
 
             if (newValue != null && !string.IsNullOrEmpty(onSubmit))
                 ScheduleEffect(() => InvokeHandler(onSubmit, newValue));
@@ -1705,6 +1770,14 @@ namespace Iris.Iml
             gs.richText = true;
             gs.wordWrap = true;
             gs.clipping = TextClipping.Overflow;
+
+            // 文本对齐：align="left|center|right"（如搜索结果卡片的左对齐）
+            if (style.Setters.TryGetValue("align", out var alignVal))
+            {
+                if (alignVal == "left") gs.alignment = TextAnchor.MiddleLeft;
+                else if (alignVal == "right") gs.alignment = TextAnchor.MiddleRight;
+                else if (alignVal == "center") gs.alignment = TextAnchor.MiddleCenter;
+            }
 
             if (fontSize > 0) gs.fontSize = fontSize;
             if (!string.IsNullOrEmpty(colorHex)) gs.normal.textColor = GetColor(colorHex);

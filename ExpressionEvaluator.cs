@@ -68,6 +68,20 @@ namespace Iris.Iml
             if (SimplePropertyPathPattern.IsMatch(expression))
                 return ResolveValue(expression);
 
+            // Per-frame result cache: complex expressions (ternaries, function calls)
+            // are evaluated many times per frame with identical results. Handlers run
+            // between frames, so a frame-keyed cache is safe and cuts the repeated
+            // ParseAndEvaluate cost (each 5-25ms on Mono) that freezes the UI when
+            // switching tabs re-renders the whole layout.
+            int frame = Time.frameCount;
+            if (frame != _cacheFrame)
+            {
+                _cacheFrame = frame;
+                _frameCache.Clear();
+            }
+            if (_frameCache.TryGetValue(expression, out var cached))
+                return cached;
+
             var sw = System.Diagnostics.Stopwatch.StartNew();
 
             CheckSecurity(expression);
@@ -77,6 +91,7 @@ namespace Iris.Iml
                 var result = ParseAndEvaluate(expression);
                 if (sw.ElapsedMilliseconds > 5)
                     Debug.Log($"[Iris.Iml] Slow eval ({sw.ElapsedMilliseconds}ms): {expression}");
+                _frameCache[expression] = result;
                 return result;
             }
             catch (Exception ex)
@@ -84,6 +99,9 @@ namespace Iris.Iml
                 throw new ExpressionEvaluationException($"Failed to evaluate expression: {expression}", ex);
             }
         }
+
+        private int _cacheFrame = -1;
+        private readonly Dictionary<string, object> _frameCache = new();
 
         public bool EvaluateBoolean(string expression)
         {
