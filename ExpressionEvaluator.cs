@@ -49,12 +49,17 @@ namespace Iris.Iml
         public void SetVariable(string name, object value)
         {
             _localVariables[name] = value;
+            // Loop variables change within a single frame (ForEach rebuilds one row after
+            // another), so the per-frame result cache must not survive a rebind —
+            // otherwise every row reuses the first row's result.
+            _variableGeneration++;
             _context?.SetValue(name, value);
         }
 
         public void ClearVariables()
         {
             _localVariables.Clear();
+            _variableGeneration++;
         }
 
         public object Evaluate(string expression)
@@ -79,7 +84,25 @@ namespace Iris.Iml
                 _cacheFrame = frame;
                 _frameCache.Clear();
             }
-            if (_frameCache.TryGetValue(expression, out var cached))
+            // The key includes the variable generation only for expressions that actually
+            // reference a loop variable: "settings.language == item.key" must be re-evaluated
+            // for every ForEach row, while ordinary expressions keep the per-frame cache.
+            bool dependsOnLocals = false;
+            if (_localVariables.Count > 0)
+            {
+                foreach (var name in _localVariables.Keys)
+                {
+                    if (!string.IsNullOrEmpty(name) && expression.IndexOf(name, StringComparison.Ordinal) >= 0)
+                    {
+                        dependsOnLocals = true;
+                        break;
+                    }
+                }
+            }
+            string cacheKey = dependsOnLocals
+                ? expression + "\u0001" + _variableGeneration
+                : expression;
+            if (_frameCache.TryGetValue(cacheKey, out var cached))
                 return cached;
 
             var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -91,7 +114,7 @@ namespace Iris.Iml
                 var result = ParseAndEvaluate(expression);
                 if (sw.ElapsedMilliseconds > 5)
                     Debug.Log($"[Iris.Iml] Slow eval ({sw.ElapsedMilliseconds}ms): {expression}");
-                _frameCache[expression] = result;
+                _frameCache[cacheKey] = result;
                 return result;
             }
             catch (Exception ex)
@@ -102,6 +125,7 @@ namespace Iris.Iml
 
         private int _cacheFrame = -1;
         private readonly Dictionary<string, object> _frameCache = new();
+        private int _variableGeneration;
 
         public bool EvaluateBoolean(string expression)
         {
