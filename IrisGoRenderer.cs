@@ -1453,7 +1453,6 @@ namespace Iris.Iml
 
             _docStack.Clear();
             _docStack.Add(_document);
-            _backgroundAlternation = false;
             _rowsWithFill.Clear();
             _textNodes.Clear();
 
@@ -3018,6 +3017,9 @@ namespace Iris.Iml
                     if (!string.IsNullOrEmpty(text)) BuildPlainText(text, contentGo.transform);
                 }
             }
+
+            // Restore the offset as soon as the content exists (see ApplyStored).
+            relay.ApplyStored();
         }
 
         // ---- Misc elements ----
@@ -3547,7 +3549,12 @@ namespace Iris.Iml
         }
 
         /// <summary>Alternating background counter, reset per rebuild so colors stay stable.</summary>
-        private bool _backgroundAlternation;
+        /// <summary>
+        /// Background shade comes from the element's source line instead of a running
+        /// counter: the counter depended on traversal order, so switching tabs could flip
+        /// the shade of containers that did not change (visible as a flash).
+        /// </summary>
+        private static bool AlternateBackground(ImlElement element) => (element.SourceLine & 1) == 0;
 
         /// <summary>
         /// Maps the semantic names used by the IML files to the same theme values the IMGUI
@@ -3650,7 +3657,7 @@ namespace Iris.Iml
                 if (cls.Contains("padding")) SetIfMissing("padding", ImlTheme.ContainerPadding.ToString());
                 if (cls.Contains("background"))
                 {
-                    bool alternate = _backgroundAlternation = !_backgroundAlternation;
+                    bool alternate = AlternateBackground(element);
                     SetIfMissing("background", alternate ? ImlTheme.Html(ImlTheme.WindowAlt) : ImlTheme.Html(ImlTheme.Window));
                     SetIfMissing("radius", ImlTheme.ContainerRadius.ToString());
                 }
@@ -4030,12 +4037,23 @@ namespace Iris.Iml
                 _scroll = scroll;
             }
 
-            private void Start()
+            /// <summary>
+            /// Restores the remembered offset right away instead of on the next Start().
+            /// Waiting a frame showed the rebuilt list scrolled to the top first, which read
+            /// as the whole page "twitching" when switching tabs.
+            /// </summary>
+            public void ApplyStored()
             {
                 if (_restored || _scroll == null) return;
                 _restored = true;
-                if (Positions.TryGetValue(_key, out var pos)) _scroll.normalizedPosition = pos;
+                if (!Positions.TryGetValue(_key, out var pos)) return;
+
+                if (_scroll.content != null)
+                    LayoutRebuilder.ForceRebuildLayoutImmediate(_scroll.content);
+                _scroll.verticalNormalizedPosition = pos.y;
             }
+
+            private void Start() => ApplyStored();
 
             private void OnDisable()
             {
