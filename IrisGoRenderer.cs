@@ -1554,6 +1554,92 @@ namespace Iris.Iml
             _rebuilding = false;
         }
 
+        /// <summary>
+        /// Option row = starts with a label and owns a control. Tab bars (buttons only) and
+        /// nested layout rows are excluded so the tint only appears where it is expected.
+        /// </summary>
+        private static bool IsOptionRow(ImlElement row)
+        {
+            bool first = true;
+            bool hasLabel = false;
+            bool hasControl = false;
+
+            foreach (var child in row.Children)
+            {
+                if (child is not ImlElement e) continue;
+                if (first)
+                {
+                    hasLabel = e.TagName == "Text";
+                    first = false;
+                }
+                switch (e.TagName)
+                {
+                    case "Switch":
+                    case "Checkbox":
+                    case "Slider":
+                    case "TextField":
+                    case "Button":
+                    case "Icon":
+                        hasControl = true;
+                        break;
+                }
+            }
+            return hasLabel && hasControl;
+        }
+
+        private void BuildRowHover(Transform row)
+        {
+            var hover = new GameObject("RowHover", typeof(RectTransform));
+            var img = hover.AddComponent<Image>();
+            img.sprite = GetRoundedSprite(Mathf.Max(ImlTheme.ControlRadius - 2, 2));
+            img.type = Image.Type.Sliced;
+            img.color = new Color(1f, 1f, 1f, 0f);
+            img.raycastTarget = false;
+            img.useGUILayout = false;
+
+            var rect = hover.GetComponent<RectTransform>();
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = Vector2.one;
+            rect.offsetMin = Vector2.zero;
+            rect.offsetMax = Vector2.zero;
+            hover.AddComponent<LayoutElement>().ignoreLayout = true;
+
+            hover.transform.SetParent(row, false);
+            hover.transform.SetAsFirstSibling();
+
+            hover.AddComponent<RowHoverRelay>().Init(img, row as RectTransform, new Color(1f, 1f, 1f, 0.05f));
+        }
+
+        /// <summary>Tints the row while the pointer is inside it (cheap rectangle test).</summary>
+        private class RowHoverRelay : MonoBehaviour
+        {
+            private Image _image;
+            private RectTransform _row;
+            private Color _hover;
+            private Color _clear;
+
+            public void Init(Image image, RectTransform row, Color hover)
+            {
+                _image = image;
+                _row = row;
+                _hover = hover;
+                _clear = new Color(hover.r, hover.g, hover.b, 0f);
+            }
+
+            private void Update()
+            {
+                if (_image == null || _row == null) return;
+
+                var canvas = _row.GetComponentInParent<Canvas>();
+                var camera = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay
+                    ? canvas.worldCamera
+                    : null;
+
+                bool over = RectTransformUtility.RectangleContainsScreenPoint(_row, Input.mousePosition, camera);
+                _image.color = over ? _hover : _clear;
+            }
+        }
+
         private void BuildElement(ImlElement element, Transform parent)
         {
             if (element == null) return;
@@ -1886,6 +1972,12 @@ namespace Iris.Iml
             }
 
             foreach (var bg in bgSlots) BuildSlotImage(bg, go.transform);
+
+            // Option rows get a subtle hover tint: the first child is a label and the row
+            // owns a control. Purely decorative (layout-ignored, never raycasted).
+            if (isHorizontal && IsOptionRow(element))
+                BuildRowHover(go.transform);
+
             // Remember whether this row has a <Fill/>: labels in rows without one must
             // wrap and take the remaining width, labels next to a Fill hug their text.
             _rowsWithFill[go.transform] = flowChildren.Any(c => c is ImlElement fe && fe.TagName == "Fill");
@@ -1919,6 +2011,9 @@ namespace Iris.Iml
             if (fontSize > 0) txt.fontSize = fontSize;
             if (StyleColor(style, "color", out var color)) txt.color = color;
             txt.alignment = ParseTextAlign(style);
+
+            // Hierarchy: section/subsection headings are bold, body text stays regular.
+            if (fontSize >= ImlTheme.SubtitleSize) txt.fontStyle = FontStyle.Bold;
 
             // Wrapping: inside a horizontal layout the group sizes the label, not the other way
             // round, so a wrapping Text has no width to wrap at and measures as nothing.
