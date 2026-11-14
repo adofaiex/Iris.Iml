@@ -88,44 +88,6 @@ namespace Iris.Iml
 
         public void SetLayout(IIrrLayout layout) => _layout = layout;
 
-        private Font DefaultFont
-        {
-            get
-            {
-                if (_defaultFont == null)
-                {
-                    _defaultFont = TryLoadCjkFont();
-                    if (_defaultFont == null)
-                        _defaultFont = Resources.GetBuiltinResource<Font>("Arial.ttf");
-                }
-                return _defaultFont;
-            }
-        }
-
-        /// <summary>
-        /// Built-in fonts (Arial) have no CJK glyphs, so Chinese/Japanese/Korean
-        /// text renders blank in Text/TextField. Prefer a system CJK font when
-        /// one is available; fall back to the built-in font otherwise.
-        /// </summary>
-        private Font TryLoadCjkFont()
-        {
-            string[] candidates = {
-                "Noto Sans CJK SC", "Noto Sans CJK TC", "Noto Sans CJK JP", "Noto Sans CJK KR",
-                "WenQuanYi Micro Hei", "WenQuanYi Zen Hei", "Droid Sans Fallback",
-                "Microsoft YaHei", "PingFang SC", "Source Han Sans SC", "SimHei"
-            };
-            foreach (var name in candidates)
-            {
-                try
-                {
-                    var f = Font.CreateDynamicFontFromOSFont(name, 14);
-                    if (f != null) return f;
-                }
-                catch { }
-            }
-            return null;
-        }
-
         // ---- Sprite cache ----
         // UGUI Image requires a non-null sprite to render. AddComponent<Image>() defaults
         // sprite to null, which is why the dialog/button/icon backgrounds all came out
@@ -161,6 +123,7 @@ namespace Iris.Iml
 
         /// <summary>Rounded 9-sliced white sprite (tint via Image.color). For host window chrome.</summary>
         public static Sprite RoundedSprite(int radius) => GetRoundedSprite(radius);
+
 
         private static Sprite GetRoundedSprite(int radius)
         {
@@ -1749,7 +1712,7 @@ namespace Iris.Iml
             txt.text = text;
             var style = DefaultTextStyle();
             txt.color = StyleColorOr(style, "color", Color.white);
-            txt.font = DefaultFont;
+            txt.font = ImlFonts.For(txt.text);
             txt.fontSize = Mathf.Max(StyleInt(style, "fontSize", 14), 8);
             txt.alignment = ParseTextAlign(style);
             txt.supportRichText = true;
@@ -1944,7 +1907,7 @@ namespace Iris.Iml
             var txt = go.AddComponent<Text>();
             txt.text = text;
             txt.color = Color.white;
-            txt.font = DefaultFont;
+            txt.font = ImlFonts.For(txt.text);
             txt.supportRichText = element.GetString("richText") != "false";
             txt.alignment = TextAnchor.MiddleLeft;
             // Record for the in-place refresh path (see RefreshTextValues).
@@ -2104,7 +2067,7 @@ namespace Iris.Iml
             txt.alignment = string.IsNullOrEmpty(StyleString(btnStyle, "align"))
                 ? TextAnchor.MiddleCenter
                 : ParseTextAlign(btnStyle);
-            txt.font = DefaultFont;
+            txt.font = ImlFonts.For(txt.text);
             txt.supportRichText = true;
             txt.horizontalOverflow = HorizontalWrapMode.Overflow;
             txt.verticalOverflow = VerticalWrapMode.Overflow;
@@ -2178,7 +2141,7 @@ namespace Iris.Iml
             txt.supportRichText = true;
             txt.text = text;
             txt.alignment = ParseTextAlign(GetEffectiveStyle(element));
-            txt.font = DefaultFont;
+            txt.font = ImlFonts.For(txt.text);
             txt.fontSize = StyleInt(GetEffectiveStyle(element), "fontSize", 14);
             txt.color = StyleColorOr(GetEffectiveStyle(element), "color", new Color(0.851f, 0.451f, 0.647f));
             txt.horizontalOverflow = HorizontalWrapMode.Overflow;
@@ -2413,7 +2376,7 @@ namespace Iris.Iml
             var labelGo = new GameObject("Label", typeof(RectTransform));
             var lbl = labelGo.AddComponent<Text>();
             lbl.text = text;
-            lbl.font = DefaultFont;
+            lbl.font = ImlFonts.For(text);
             lbl.supportRichText = true;
             lbl.alignment = ParseTextAlign(style);
             lbl.fontSize = Mathf.Max(StyleInt(style, "fontSize", 14), 8);
@@ -2603,7 +2566,7 @@ namespace Iris.Iml
 
                 var valTextGo = new GameObject("Text", typeof(RectTransform));
                 var valTextC = valTextGo.AddComponent<Text>();
-                valTextC.font = DefaultFont;
+                valTextC.font = ImlFonts.For(Format(currentValue));
                 valTextC.fontSize = Mathf.Max(StyleInt(style, "fontSize", 12), 8);
                 valTextC.color = StyleColorOr(style, "color", Color.white);
                 valTextC.alignment = TextAnchor.MiddleRight;
@@ -2744,7 +2707,7 @@ namespace Iris.Iml
             textRect.offsetMin = new Vector2(padding.left, padding.bottom);
             textRect.offsetMax = new Vector2(-padding.right, -padding.top);
             var txt = textGo.AddComponent<Text>();
-            txt.font = DefaultFont;
+            txt.font = ImlFonts.For(txt.text);
             txt.fontSize = Mathf.Max(StyleInt(style, "fontSize", 14), 8);
             txt.color = StyleColorOr(style, "color", new Color(0xE9 / 255f, 0xEC / 255f, 0xEF / 255f));
             txt.supportRichText = false;
@@ -2766,7 +2729,7 @@ namespace Iris.Iml
                 phRect.offsetMax = textRect.offsetMax;
                 var ph = phGo.AddComponent<Text>();
                 ph.text = hintText;
-                ph.font = DefaultFont;
+                ph.font = ImlFonts.For(hintText);
                 ph.fontSize = Mathf.Max(StyleInt(style, "fontSize", 14), 8);
                 ph.color = StyleColorOr(style, "hintColor", new Color(0x6B / 255f, 0x70 / 255f, 0x75 / 255f));
                 ph.supportRichText = false;
@@ -3323,7 +3286,7 @@ namespace Iris.Iml
                 var txt = txtGo.AddComponent<Text>();
                 txt.text = display;
                 txt.alignment = TextAnchor.MiddleCenter;
-                txt.font = DefaultFont;
+                txt.font = ImlFonts.For(txt.text);
                 txt.fontSize = fontSize;
                 txt.color = isSelected ? selectedColor : unselectedColor;
                 txt.horizontalOverflow = HorizontalWrapMode.Overflow;
