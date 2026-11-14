@@ -28,8 +28,7 @@ namespace Iris.Iml
         public static Color Card = Hex(0x332C39);
         public static Color CardAlt = Hex(0x2E2734);
 
-        /// <summary>Default 1px outline for cards, buttons and inputs.</summary>
-        public static Color BorderSoft = new Color(1f, 1f, 1f, 0.07f);
+
 
         public static int TextSize = 13;
         public static int SubtitleSize = 17;
@@ -38,6 +37,11 @@ namespace Iris.Iml
         public static int ContainerRadius = 14;
         public static int ContainerPadding = 10;
         public static int Spacing = 10;
+
+        /// <summary>Extra breathing room above headings; this is what separates sections now
+        /// that the per-row separators are gone.</summary>
+        public static int TitleMargin = 16;
+        public static int SubtitleMargin = 12;
 
         public static Color Hex(int rgb)
             => new Color(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f, 1f);

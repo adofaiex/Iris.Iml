@@ -643,9 +643,10 @@ namespace Iris.Iml
             // A 1px soft outline is what gives flat UGUI surfaces an edge; without it cards,
             // buttons and inputs blend into the panel background. Styles can opt out with
             // borderWidth="0".
-            int borderWidth = Mathf.Max(StyleInt(style, "borderWidth", 1), 0);
-            var borderColor = StyleColor(style, "borderColor", out var bc) ? bc : ImlTheme.BorderSoft;
-            var hasBorder = borderWidth > 0 && hasBg;
+            int borderWidth = Mathf.Max(StyleInt(style, "borderWidth"), 0);
+            var hasBorderColor = StyleColor(style, "borderColor", out var borderColor);
+            var hasBorder = borderWidth > 0 && hasBorderColor;
+            if (!hasBorder) borderColor = Color.clear;
 
             if (hasBorder)
             {
@@ -1554,92 +1555,6 @@ namespace Iris.Iml
             _rebuilding = false;
         }
 
-        /// <summary>
-        /// Option row = starts with a label and owns a control. Tab bars (buttons only) and
-        /// nested layout rows are excluded so the tint only appears where it is expected.
-        /// </summary>
-        private static bool IsOptionRow(ImlElement row)
-        {
-            bool first = true;
-            bool hasLabel = false;
-            bool hasControl = false;
-
-            foreach (var child in row.Children)
-            {
-                if (child is not ImlElement e) continue;
-                if (first)
-                {
-                    hasLabel = e.TagName == "Text";
-                    first = false;
-                }
-                switch (e.TagName)
-                {
-                    case "Switch":
-                    case "Checkbox":
-                    case "Slider":
-                    case "TextField":
-                    case "Button":
-                    case "Icon":
-                        hasControl = true;
-                        break;
-                }
-            }
-            return hasLabel && hasControl;
-        }
-
-        private void BuildRowHover(Transform row)
-        {
-            var hover = new GameObject("RowHover", typeof(RectTransform));
-            var img = hover.AddComponent<Image>();
-            img.sprite = GetRoundedSprite(Mathf.Max(ImlTheme.ControlRadius - 2, 2));
-            img.type = Image.Type.Sliced;
-            img.color = new Color(1f, 1f, 1f, 0f);
-            img.raycastTarget = false;
-            img.useGUILayout = false;
-
-            var rect = hover.GetComponent<RectTransform>();
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = Vector2.zero;
-            hover.AddComponent<LayoutElement>().ignoreLayout = true;
-
-            hover.transform.SetParent(row, false);
-            hover.transform.SetAsFirstSibling();
-
-            hover.AddComponent<RowHoverRelay>().Init(img, row as RectTransform, new Color(1f, 1f, 1f, 0.05f));
-        }
-
-        /// <summary>Tints the row while the pointer is inside it (cheap rectangle test).</summary>
-        private class RowHoverRelay : MonoBehaviour
-        {
-            private Image _image;
-            private RectTransform _row;
-            private Color _hover;
-            private Color _clear;
-
-            public void Init(Image image, RectTransform row, Color hover)
-            {
-                _image = image;
-                _row = row;
-                _hover = hover;
-                _clear = new Color(hover.r, hover.g, hover.b, 0f);
-            }
-
-            private void Update()
-            {
-                if (_image == null || _row == null) return;
-
-                var canvas = _row.GetComponentInParent<Canvas>();
-                var camera = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay
-                    ? canvas.worldCamera
-                    : null;
-
-                bool over = RectTransformUtility.RectangleContainsScreenPoint(_row, Input.mousePosition, camera);
-                _image.color = over ? _hover : _clear;
-            }
-        }
-
         private void BuildElement(ImlElement element, Transform parent)
         {
             if (element == null) return;
@@ -1972,11 +1887,6 @@ namespace Iris.Iml
             }
 
             foreach (var bg in bgSlots) BuildSlotImage(bg, go.transform);
-
-            // Option rows get a subtle hover tint: the first child is a label and the row
-            // owns a control. Purely decorative (layout-ignored, never raycasted).
-            if (isHorizontal && IsOptionRow(element))
-                BuildRowHover(go.transform);
 
             // Remember whether this row has a <Fill/>: labels in rows without one must
             // wrap and take the remaining width, labels next to a Fill hug their text.
@@ -2400,7 +2310,7 @@ namespace Iris.Iml
             boxRect.sizeDelta = new Vector2(size, size);
 
             var offBg = StyleColorOr(style, "background", new Color(0x31 / 255f, 0x33 / 255f, 0x38 / 255f));
-            var borderColor = StyleColorOr(style, "borderColor", ImlTheme.BorderSoft);
+            var borderColor = StyleColorOr(style, "borderColor", new Color(0x3A / 255f, 0x33 / 255f, 0x40 / 255f));
             var borderWidth = Mathf.Max(StyleInt(style, "borderWidth", 1), 0);
             var onBg = StyleColorOr(style, "checkBg", new Color(0xD9 / 255f, 0x73 / 255f, 0xA5 / 255f));
             var checkColor = StyleColorOr(style, "checkColor", Color.white);
@@ -2783,7 +2693,7 @@ namespace Iris.Iml
 
             int radius = StyleInt(style, "radius", 8);
             var bgColor = StyleColorOr(style, "background", new Color(0x15 / 255f, 0x17 / 255f, 0x19 / 255f));
-            var borderColor = StyleColorOr(style, "borderColor", ImlTheme.BorderSoft);
+            var borderColor = StyleColorOr(style, "borderColor", new Color(0x3A / 255f, 0x33 / 255f, 0x40 / 255f));
             var focusColor = StyleColorOr(style, "focusBorder", new Color(0xD9 / 255f, 0x73 / 255f, 0xA5 / 255f));
             var borderWidth = Mathf.Max(StyleInt(style, "borderWidth", 1), 0);
 
@@ -3248,7 +3158,7 @@ namespace Iris.Iml
             int radius = Mathf.Max(StyleInt(style, "radius", 4), 0);
             var arrowColor = StyleColorOr(style, "color", new Color(0xF8 / 255f, 0xF9 / 255f, 0xFA / 255f));
             var fillColor = StyleColorOr(style, "background", new Color(0x31 / 255f, 0x33 / 255f, 0x38 / 255f));
-            var borderColor = StyleColorOr(style, "borderColor", ImlTheme.BorderSoft);
+            var borderColor = StyleColorOr(style, "borderColor", new Color(0x3A / 255f, 0x33 / 255f, 0x40 / 255f));
             int borderWidth = Mathf.Max(StyleInt(style, "borderWidth", 1), 0);
 
             var le = go.AddComponent<LayoutElement>();
@@ -3683,12 +3593,12 @@ namespace Iris.Iml
                     case "title":
                         SetIfMissing("fontSize", ImlTheme.TitleSize.ToString());
                         SetIfMissing("color", ImlTheme.Html(ImlTheme.TextTitle));
-                        SetIfMissing("textMargin", "8");
+                        SetIfMissing("textMargin", ImlTheme.TitleMargin.ToString());
                         break;
                     case "subtitle":
                         SetIfMissing("fontSize", ImlTheme.SubtitleSize.ToString());
                         SetIfMissing("color", ImlTheme.Html(ImlTheme.TextSubtitle));
-                        SetIfMissing("textMargin", "4");
+                        SetIfMissing("textMargin", ImlTheme.SubtitleMargin.ToString());
                         break;
                     case "secondary":
                     case "hint":
