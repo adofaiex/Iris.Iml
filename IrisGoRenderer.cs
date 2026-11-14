@@ -2079,8 +2079,16 @@ namespace Iris.Iml
 
             // Auto-size to the caption: a LayoutElement with no preferred width makes the
             // button collapse to zero inside an HBox (UGUI then clips the label). Match
-            // IMGUI, where a plain button hugged its content.
-            if (le.preferredWidth <= 0f)
+            // IMGUI, where a plain button hugged its content. Buttons with flexGrow share
+            // the row width equally instead (tab bar).
+            float grow = StyleFloat(btnStyle, "flexGrow", -1f);
+            if (grow > 0f)
+            {
+                le.preferredWidth = 0f;
+                le.minWidth = 0f;
+                le.flexibleWidth = grow;
+            }
+            else if (le.preferredWidth <= 0f)
             {
                 float textWidth = txt.preferredWidth;
                 float autoWidth = Mathf.Max(textWidth + padding.left + padding.right + 12f, 48f);
@@ -3608,29 +3616,31 @@ namespace Iris.Iml
 
             if (tag == "button" || tag == "arrowbutton" || tag == "checkbox" || tag == "switch")
             {
-                switch (key)
+                // class/style may both carry the semantic name (a tab is
+                // class="primary" style="tab"), so match on either.
+                bool isPrimary = key.Contains("primary");
+                bool isElement = key.Contains("element");
+
+                if (isPrimary)
                 {
-                    case "primary":
-                        SetIfMissing("background", ImlTheme.Html(ImlTheme.Accent));
-                        SetIfMissing("color", ImlTheme.Html(ImlTheme.AccentText));
-                        SetIfMissing("radius", ImlTheme.ControlRadius.ToString());
-                        break;
-                    case "element":
-                        SetIfMissing("background", ImlTheme.Html(ImlTheme.Control));
-                        SetIfMissing("color", ImlTheme.Html(ImlTheme.TextNormal));
-                        SetIfMissing("radius", ImlTheme.ControlRadius.ToString());
-                        break;
-                    default:
-                        // IMGUI's GetButtonStyle fell back to the Element style for every
-                        // button that was not explicitly "primary"; without this a button
-                        // with no class renders as a plain white rectangle.
-                        if (tag == "button" || tag == "arrowbutton")
-                        {
-                            SetIfMissing("background", ImlTheme.Html(ImlTheme.Control));
-                            SetIfMissing("color", ImlTheme.Html(ImlTheme.TextNormal));
-                            SetIfMissing("radius", ImlTheme.ControlRadius.ToString());
-                        }
-                        break;
+                    SetIfMissing("background", ImlTheme.Html(ImlTheme.Accent));
+                    SetIfMissing("color", ImlTheme.Html(ImlTheme.AccentText));
+                    SetIfMissing("radius", ImlTheme.ControlRadius.ToString());
+                }
+                else if (isElement)
+                {
+                    SetIfMissing("background", ImlTheme.Html(ImlTheme.Control));
+                    SetIfMissing("color", ImlTheme.Html(ImlTheme.TextNormal));
+                    SetIfMissing("radius", ImlTheme.ControlRadius.ToString());
+                }
+                else if (tag == "button" || tag == "arrowbutton")
+                {
+                    // IMGUI's GetButtonStyle fell back to the Element style for every
+                    // button that was not explicitly "primary"; without this a button
+                    // with no class renders as a plain white rectangle.
+                    SetIfMissing("background", ImlTheme.Html(ImlTheme.Control));
+                    SetIfMissing("color", ImlTheme.Html(ImlTheme.TextNormal));
+                    SetIfMissing("radius", ImlTheme.ControlRadius.ToString());
                 }
                 return;
             }
