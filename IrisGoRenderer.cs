@@ -640,10 +640,7 @@ namespace Iris.Iml
             if (hasBg) img.color = bgColor;
 
             var radius = Mathf.Max(StyleInt(style, "radius"), 0);
-            // A 1px soft outline is what gives flat UGUI surfaces an edge; without it cards,
-            // buttons and inputs blend into the panel background. Styles can opt out with
-            // borderWidth="0".
-            int borderWidth = Mathf.Max(StyleInt(style, "borderWidth"), 0);
+            var borderWidth = Mathf.Max(StyleInt(style, "borderWidth"), 0);
             var hasBorderColor = StyleColor(style, "borderColor", out var borderColor);
             var hasBorder = borderWidth > 0 && hasBorderColor;
             if (!hasBorder) borderColor = Color.clear;
@@ -1887,7 +1884,6 @@ namespace Iris.Iml
             }
 
             foreach (var bg in bgSlots) BuildSlotImage(bg, go.transform);
-
             // Remember whether this row has a <Fill/>: labels in rows without one must
             // wrap and take the remaining width, labels next to a Fill hug their text.
             _rowsWithFill[go.transform] = flowChildren.Any(c => c is ImlElement fe && fe.TagName == "Fill");
@@ -1921,9 +1917,6 @@ namespace Iris.Iml
             if (fontSize > 0) txt.fontSize = fontSize;
             if (StyleColor(style, "color", out var color)) txt.color = color;
             txt.alignment = ParseTextAlign(style);
-
-            // Hierarchy: section/subsection headings are bold, body text stays regular.
-            if (fontSize >= ImlTheme.SubtitleSize) txt.fontStyle = FontStyle.Bold;
 
             // Wrapping: inside a horizontal layout the group sizes the label, not the other way
             // round, so a wrapping Text has no width to wrap at and measures as nothing.
@@ -2310,7 +2303,7 @@ namespace Iris.Iml
             boxRect.sizeDelta = new Vector2(size, size);
 
             var offBg = StyleColorOr(style, "background", new Color(0x31 / 255f, 0x33 / 255f, 0x38 / 255f));
-            var borderColor = StyleColorOr(style, "borderColor", new Color(0x3A / 255f, 0x33 / 255f, 0x40 / 255f));
+            var borderColor = StyleColorOr(style, "borderColor", new Color(0x49 / 255f, 0x4F / 255f, 0x5C / 255f));
             var borderWidth = Mathf.Max(StyleInt(style, "borderWidth", 1), 0);
             var onBg = StyleColorOr(style, "checkBg", new Color(0xD9 / 255f, 0x73 / 255f, 0xA5 / 255f));
             var checkColor = StyleColorOr(style, "checkColor", Color.white);
@@ -2693,7 +2686,7 @@ namespace Iris.Iml
 
             int radius = StyleInt(style, "radius", 8);
             var bgColor = StyleColorOr(style, "background", new Color(0x15 / 255f, 0x17 / 255f, 0x19 / 255f));
-            var borderColor = StyleColorOr(style, "borderColor", new Color(0x3A / 255f, 0x33 / 255f, 0x40 / 255f));
+            var borderColor = StyleColorOr(style, "borderColor", new Color(0x22 / 255f, 0x23 / 255f, 0x26 / 255f));
             var focusColor = StyleColorOr(style, "focusBorder", new Color(0xD9 / 255f, 0x73 / 255f, 0xA5 / 255f));
             var borderWidth = Mathf.Max(StyleInt(style, "borderWidth", 1), 0);
 
@@ -3158,7 +3151,7 @@ namespace Iris.Iml
             int radius = Mathf.Max(StyleInt(style, "radius", 4), 0);
             var arrowColor = StyleColorOr(style, "color", new Color(0xF8 / 255f, 0xF9 / 255f, 0xFA / 255f));
             var fillColor = StyleColorOr(style, "background", new Color(0x31 / 255f, 0x33 / 255f, 0x38 / 255f));
-            var borderColor = StyleColorOr(style, "borderColor", new Color(0x3A / 255f, 0x33 / 255f, 0x40 / 255f));
+            var borderColor = StyleColorOr(style, "borderColor", new Color(0x49 / 255f, 0x4F / 255f, 0x5C / 255f));
             int borderWidth = Mathf.Max(StyleInt(style, "borderWidth", 1), 0);
 
             var le = go.AddComponent<LayoutElement>();
@@ -3593,12 +3586,12 @@ namespace Iris.Iml
                     case "title":
                         SetIfMissing("fontSize", ImlTheme.TitleSize.ToString());
                         SetIfMissing("color", ImlTheme.Html(ImlTheme.TextTitle));
-                        SetIfMissing("textMargin", ImlTheme.TitleMargin.ToString());
+                        SetIfMissing("textMargin", "8");
                         break;
                     case "subtitle":
                         SetIfMissing("fontSize", ImlTheme.SubtitleSize.ToString());
                         SetIfMissing("color", ImlTheme.Html(ImlTheme.TextSubtitle));
-                        SetIfMissing("textMargin", ImlTheme.SubtitleMargin.ToString());
+                        SetIfMissing("textMargin", "4");
                         break;
                     case "secondary":
                     case "hint":
@@ -3665,7 +3658,7 @@ namespace Iris.Iml
                 if (cls.Contains("background"))
                 {
                     bool alternate = AlternateBackground(element);
-                    SetIfMissing("background", alternate ? ImlTheme.Html(ImlTheme.CardAlt) : ImlTheme.Html(ImlTheme.Card));
+                    SetIfMissing("background", alternate ? ImlTheme.Html(ImlTheme.WindowAlt) : ImlTheme.Html(ImlTheme.Window));
                     SetIfMissing("radius", ImlTheme.ContainerRadius.ToString());
                 }
             }
