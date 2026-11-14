@@ -640,10 +640,12 @@ namespace Iris.Iml
             if (hasBg) img.color = bgColor;
 
             var radius = Mathf.Max(StyleInt(style, "radius"), 0);
-            var borderWidth = Mathf.Max(StyleInt(style, "borderWidth"), 0);
-            var hasBorderColor = StyleColor(style, "borderColor", out var borderColor);
-            var hasBorder = borderWidth > 0 && hasBorderColor;
-            if (!hasBorder) borderColor = Color.clear;
+            // A 1px soft outline is what gives flat UGUI surfaces an edge; without it cards,
+            // buttons and inputs blend into the panel background. Styles can opt out with
+            // borderWidth="0".
+            int borderWidth = Mathf.Max(StyleInt(style, "borderWidth", 1), 0);
+            var borderColor = StyleColor(style, "borderColor", out var bc) ? bc : ImlTheme.BorderSoft;
+            var hasBorder = borderWidth > 0 && hasBg;
 
             if (hasBorder)
             {
@@ -2303,7 +2305,7 @@ namespace Iris.Iml
             boxRect.sizeDelta = new Vector2(size, size);
 
             var offBg = StyleColorOr(style, "background", new Color(0x31 / 255f, 0x33 / 255f, 0x38 / 255f));
-            var borderColor = StyleColorOr(style, "borderColor", new Color(0x49 / 255f, 0x4F / 255f, 0x5C / 255f));
+            var borderColor = StyleColorOr(style, "borderColor", ImlTheme.BorderSoft);
             var borderWidth = Mathf.Max(StyleInt(style, "borderWidth", 1), 0);
             var onBg = StyleColorOr(style, "checkBg", new Color(0xD9 / 255f, 0x73 / 255f, 0xA5 / 255f));
             var checkColor = StyleColorOr(style, "checkColor", Color.white);
@@ -2686,7 +2688,7 @@ namespace Iris.Iml
 
             int radius = StyleInt(style, "radius", 8);
             var bgColor = StyleColorOr(style, "background", new Color(0x15 / 255f, 0x17 / 255f, 0x19 / 255f));
-            var borderColor = StyleColorOr(style, "borderColor", new Color(0x22 / 255f, 0x23 / 255f, 0x26 / 255f));
+            var borderColor = StyleColorOr(style, "borderColor", ImlTheme.BorderSoft);
             var focusColor = StyleColorOr(style, "focusBorder", new Color(0xD9 / 255f, 0x73 / 255f, 0xA5 / 255f));
             var borderWidth = Mathf.Max(StyleInt(style, "borderWidth", 1), 0);
 
@@ -3151,7 +3153,7 @@ namespace Iris.Iml
             int radius = Mathf.Max(StyleInt(style, "radius", 4), 0);
             var arrowColor = StyleColorOr(style, "color", new Color(0xF8 / 255f, 0xF9 / 255f, 0xFA / 255f));
             var fillColor = StyleColorOr(style, "background", new Color(0x31 / 255f, 0x33 / 255f, 0x38 / 255f));
-            var borderColor = StyleColorOr(style, "borderColor", new Color(0x49 / 255f, 0x4F / 255f, 0x5C / 255f));
+            var borderColor = StyleColorOr(style, "borderColor", ImlTheme.BorderSoft);
             int borderWidth = Mathf.Max(StyleInt(style, "borderWidth", 1), 0);
 
             var le = go.AddComponent<LayoutElement>();
@@ -3658,7 +3660,7 @@ namespace Iris.Iml
                 if (cls.Contains("background"))
                 {
                     bool alternate = AlternateBackground(element);
-                    SetIfMissing("background", alternate ? ImlTheme.Html(ImlTheme.WindowAlt) : ImlTheme.Html(ImlTheme.Window));
+                    SetIfMissing("background", alternate ? ImlTheme.Html(ImlTheme.CardAlt) : ImlTheme.Html(ImlTheme.Card));
                     SetIfMissing("radius", ImlTheme.ContainerRadius.ToString());
                 }
             }

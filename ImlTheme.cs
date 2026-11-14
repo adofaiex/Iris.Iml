@@ -24,6 +24,13 @@ namespace Iris.Iml
         public static Color TextMuted = Hex(0xB0ADB8);
         public static Color Separator = new Color(1f, 1f, 1f, 0.05f);
 
+        /// <summary>Card fill for <c>class="background"</c> containers (slightly above the window).</summary>
+        public static Color Card = Hex(0x332C39);
+        public static Color CardAlt = Hex(0x2E2734);
+
+        /// <summary>Default 1px outline for cards, buttons and inputs.</summary>
+        public static Color BorderSoft = new Color(1f, 1f, 1f, 0.07f);
+
         public static int TextSize = 13;
         public static int SubtitleSize = 17;
         public static int TitleSize = 22;
