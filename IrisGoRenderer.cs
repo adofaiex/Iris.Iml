@@ -3569,38 +3569,38 @@ namespace Iris.Iml
                 switch (key)
                 {
                     case "title":
-                        SetIfMissing("fontSize", "24");
-                        SetIfMissing("color", "#F8F9FA");
+                        SetIfMissing("fontSize", ImlTheme.TitleSize.ToString());
+                        SetIfMissing("color", ImlTheme.Html(ImlTheme.TextTitle));
                         SetIfMissing("textMargin", "8");
                         break;
                     case "subtitle":
-                        SetIfMissing("fontSize", "18");
-                        SetIfMissing("color", "#F1F3F5");
+                        SetIfMissing("fontSize", ImlTheme.SubtitleSize.ToString());
+                        SetIfMissing("color", ImlTheme.Html(ImlTheme.TextSubtitle));
                         SetIfMissing("textMargin", "4");
                         break;
                     case "secondary":
                     case "hint":
                     case "text-secondary":
-                        SetIfMissing("fontSize", "12");
-                        SetIfMissing("color", "#7D7E7F");
+                        SetIfMissing("fontSize", ImlTheme.TextSize.ToString());
+                        SetIfMissing("color", ImlTheme.Html(ImlTheme.TextMuted));
                         break;
                     case "text-title":
-                        SetIfMissing("color", "#F8F9FA");
+                        SetIfMissing("color", ImlTheme.Html(ImlTheme.TextTitle));
                         break;
                     case "text-subtitle":
-                        SetIfMissing("color", "#F1F3F5");
+                        SetIfMissing("color", ImlTheme.Html(ImlTheme.TextSubtitle));
                         break;
                     case "text-normal":
                     case "label":
-                        SetIfMissing("fontSize", "12");
-                        SetIfMissing("color", "#E9ECEF");
+                        SetIfMissing("fontSize", ImlTheme.TextSize.ToString());
+                        SetIfMissing("color", ImlTheme.Html(ImlTheme.TextNormal));
                         break;
                     case "":
-                        if (tag == "link") SetIfMissing("color", "#D973A5");
-                        else SetIfMissing("fontSize", "12");
+                        if (tag == "link") SetIfMissing("color", ImlTheme.Html(ImlTheme.Accent));
+                        else SetIfMissing("fontSize", ImlTheme.TextSize.ToString());
                         break;
                     default:
-                        SetIfMissing("fontSize", "12");
+                        SetIfMissing("fontSize", ImlTheme.TextSize.ToString());
                         break;
                 }
                 return;
@@ -3611,14 +3611,14 @@ namespace Iris.Iml
                 switch (key)
                 {
                     case "primary":
-                        SetIfMissing("background", "#D973A5");
-                        SetIfMissing("color", "#FFFFFF");
-                        SetIfMissing("radius", "8");
+                        SetIfMissing("background", ImlTheme.Html(ImlTheme.Accent));
+                        SetIfMissing("color", ImlTheme.Html(ImlTheme.AccentText));
+                        SetIfMissing("radius", ImlTheme.ControlRadius.ToString());
                         break;
                     case "element":
-                        SetIfMissing("background", "#313338");
-                        SetIfMissing("color", "#E9ECEF");
-                        SetIfMissing("radius", "8");
+                        SetIfMissing("background", ImlTheme.Html(ImlTheme.Control));
+                        SetIfMissing("color", ImlTheme.Html(ImlTheme.TextNormal));
+                        SetIfMissing("radius", ImlTheme.ControlRadius.ToString());
                         break;
                     default:
                         // IMGUI's GetButtonStyle fell back to the Element style for every
@@ -3626,9 +3626,9 @@ namespace Iris.Iml
                         // with no class renders as a plain white rectangle.
                         if (tag == "button" || tag == "arrowbutton")
                         {
-                            SetIfMissing("background", "#313338");
-                            SetIfMissing("color", "#E9ECEF");
-                            SetIfMissing("radius", "8");
+                            SetIfMissing("background", ImlTheme.Html(ImlTheme.Control));
+                            SetIfMissing("color", ImlTheme.Html(ImlTheme.TextNormal));
+                            SetIfMissing("radius", ImlTheme.ControlRadius.ToString());
                         }
                         break;
                 }
@@ -3637,12 +3637,12 @@ namespace Iris.Iml
 
             if (tag == "vbox" || tag == "hbox" || tag == "view" || tag == "iris" || tag == "if" || tag == "")
             {
-                if (cls.Contains("padding")) SetIfMissing("padding", "8");
+                if (cls.Contains("padding")) SetIfMissing("padding", ImlTheme.ContainerPadding.ToString());
                 if (cls.Contains("background"))
                 {
                     bool alternate = _backgroundAlternation = !_backgroundAlternation;
-                    SetIfMissing("background", alternate ? "#0D0E0F" : "#151617");
-                    SetIfMissing("radius", "16");
+                    SetIfMissing("background", alternate ? ImlTheme.Html(ImlTheme.WindowAlt) : ImlTheme.Html(ImlTheme.Window));
+                    SetIfMissing("radius", ImlTheme.ContainerRadius.ToString());
                 }
             }
         }
