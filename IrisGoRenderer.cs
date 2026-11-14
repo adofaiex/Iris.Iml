@@ -101,8 +101,8 @@ namespace Iris.Iml
         private static readonly Dictionary<string, Sprite> _textureSpriteCache = new();
         private static readonly Dictionary<string, Sprite> _checkmarkSpriteCache = new();
 
-        /// <summary>Theme value from IridiumLayout: Resolution.Margin = BaseMargin = 8.</summary>
-        private const int SiblingSpacing = 8;
+        /// <summary>Sibling gap between rows (ImlTheme.Spacing).</summary>
+        private static int SiblingSpacing => ImlTheme.Spacing;
 
         private static Sprite FlatSprite
         {
@@ -2933,7 +2933,7 @@ namespace Iris.Iml
             }
 
             // ---- Vertical scrollbar (theme styled) ----
-            int barWidth = Mathf.Max(S(8), 4);
+            int barWidth = Mathf.Max(S(6), 4);
             int barGap = Mathf.Max(S(2), 1);
             // Reserve the strip on the right of the viewport so row controls never sit
             // underneath the bar.
@@ -2969,7 +2969,7 @@ namespace Iris.Iml
             var barHandle = handleGo.AddComponent<Image>();
             barHandle.sprite = GetRoundedSprite(barWidth / 2);
             barHandle.type = Image.Type.Sliced;
-            barHandle.color = StyleColorOr(style, "scrollbarHandle", new Color(0xD9 / 255f, 0x73 / 255f, 0xA5 / 255f, 0.85f));
+            barHandle.color = StyleColorOr(style, "scrollbarHandle", new Color(1f, 1f, 1f, 0.22f));
             handleGo.transform.SetParent(slideAreaGo.transform, false);
 
             var scrollbar = barGo.AddComponent<Scrollbar>();
@@ -3045,7 +3045,7 @@ namespace Iris.Iml
             var go = new GameObject("Separator", typeof(RectTransform));
             var img = go.AddComponent<Image>();
             ApplyBackgroundStyle(img, style);
-            img.color = StyleColorOr(style, "background", new Color(1f, 1f, 1f, 0.12f));
+            img.color = StyleColorOr(style, "background", ImlTheme.Separator);
 
             var thickness = Mathf.Max(StyleInt(style, "height", 1), 1);
             if (int.TryParse(ResolveAttributeValue(element, "height"), out var hAttr) && hAttr > 0) thickness = hAttr;
