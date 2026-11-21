@@ -1336,12 +1336,15 @@ namespace Iris.Iml
 
         private IrrButStyle GetButtonStyle(ImlElement element)
         {
-            var key = GetEffectiveStyleName(element)?.ToLowerInvariant();
-            return key switch
-            {
-                "primary" => IrrButStyle.Primary,
-                _ => IrrButStyle.Element
-            };
+            // A tab keeps its layout in style="tab" and its state in class="primary" /
+            // "element". GetEffectiveStyleName only returns the first non-empty one, so
+            // reading it here made every tab render as Element (no highlight) in the
+            // IMGUI backend used by the UMM settings page. Check both attributes.
+            var cls = ResolveAttributeValue(element, "class")?.ToLowerInvariant();
+            var styleName = ResolveAttributeValue(element, "style")?.ToLowerInvariant();
+            return cls == "primary" || styleName == "primary"
+                ? IrrButStyle.Primary
+                : IrrButStyle.Element;
         }
 
         private string GetFlexChildText(object child)
