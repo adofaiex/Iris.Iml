@@ -991,10 +991,14 @@ namespace Iris.Iml
         /// interacting with a continuous control (text field, slider). Without it every
         /// keystroke/drag step rebuilt the entire tree.
         /// </summary>
-        public float InputRebuildDelay { get; set; } = 0.35f;
+        public float InputRebuildDelay { get; set; } = 0.2f;
 
         private float _lastContinuousInputTime = -1f;
         private bool _suppressForceRebuildOnce;
+        private int _rebuildVersion;
+
+        /// <summary>Monotonically incremented each time <see cref="RebuildUI"/> completes.</summary>
+        public int RebuildVersion => _rebuildVersion;
 
         /// <summary>Called by continuous controls (text input, slider drag).</summary>
         private void MarkContinuousInput()
@@ -1009,6 +1013,8 @@ namespace Iris.Iml
         private bool IsContinuousInputActive
             => (_lastContinuousInputTime >= 0f
                 && Time.unscaledTime - _lastContinuousInputTime < InputRebuildDelay)
+               // Keep CJK IME composition alive so uncommitted text is never dropped.
+               || !string.IsNullOrEmpty(Input.compositionString)
                // Any held mouse button counts: dragging a slider or the window must not
                // have the tree rebuilt underneath the pointer.
                || Input.GetMouseButton(0);
@@ -1043,17 +1049,17 @@ namespace Iris.Iml
 
             if (!_dirty || !AutoRebuildOnChange) return;
 
-            // 1. Never touch the tree while the user is typing: UGUI is retained-mode, so
-            //    recreating nodes would kill the caret/selection for no benefit.
+            // 1. Wait briefly while the user is actively typing/dragging or composing IME text
+            //    so rapid keystrokes and uncommitted CJK text aren't interrupted.
             if (IsContinuousInputActive) return;
-            if (IsTextInputFocused()) return;
 
             // 2. UGUI objects persist. Only rebuild when the *structure* changed (tab
-            //    switch, expanded info section, different ForEach item count). For pure
-            //    value changes the existing controls already show the new state — just
-            //    refresh the text labels instead of recreating hundreds of objects.
+            //    switch, search results changed, expanded info section, different ForEach
+            //    item count). For pure value changes (like typing in a normal TextField)
+            //    the existing controls already show the new state — refresh labels in place
+            //    and leave focus/caret untouched.
             var structure = ComputeStructureHash();
-            if (!_forceRebuild && structure == _structureHash)
+            if (structure == _structureHash && (!_forceRebuild || IsTextInputFocused()))
             {
                 RefreshTextValues();
                 _dirty = false;
@@ -1426,6 +1432,9 @@ namespace Iris.Iml
             return _rootObject.transform;
         }
 
+        private GameObject? _preservedField;
+        private string? _preservedFieldId;
+
         private void RebuildUI()
         {
             if (_document?.Root == null || _dataContext == null)
@@ -1437,12 +1446,33 @@ namespace Iris.Iml
 
             var root = EnsureRoot();
 
+            // Preserve the live focused InputField across rebuilds so EventSystem selection,
+            // native caret position, selection range, and CJK IME composition never reset.
+            _preservedField = null;
+            _preservedFieldId = null;
+            var es = EventSystem.current;
+            if (es != null)
+            {
+                var sel = es.currentSelectedGameObject;
+                if (sel != null && sel.transform.IsChildOf(root) && sel.GetComponent<InputField>() != null)
+                {
+                    var selGuard = sel.GetComponent<SuppressOnDestroy>();
+                    if (selGuard != null && !string.IsNullOrEmpty(selGuard.FieldId))
+                    {
+                        _preservedField = sel;
+                        _preservedFieldId = selGuard.FieldId;
+                        sel.transform.SetParent(root, false);
+                    }
+                }
+            }
+
             // Hide old children immediately and destroy them at end of frame. A plain Destroy()
             // would leave them visible (and raycastable) for the rest of the frame,
             // stacking a second copy of the tree on top of the new one.
             for (int i = root.childCount - 1; i >= 0; i--)
             {
                 var old = root.GetChild(i).gameObject;
+                if (old == _preservedField) continue;
                 // Ignore the onEndEdit/onValueChanged that destroying a control fires.
                 SuppressSubtree(old);
                 old.SetActive(false);
@@ -1516,6 +1546,14 @@ namespace Iris.Iml
             finally
             {
                 _docStack.Clear();
+                if (_preservedField != null)
+                {
+                    SuppressSubtree(_preservedField);
+                    _preservedField.SetActive(false);
+                    UnityEngine.Object.Destroy(_preservedField);
+                    _preservedField = null;
+                    _preservedFieldId = null;
+                }
             }
 
             // Resolve sizes now instead of next frame: hosts measure this tree
@@ -1549,6 +1587,7 @@ namespace Iris.Iml
             _dirty = false;
             _forceRebuild = false;
             _structureHash = ComputeStructureHash();
+            _rebuildVersion++;
             _rebuilding = false;
         }
 
@@ -2678,9 +2717,57 @@ namespace Iris.Iml
                 catch { currentValue = ""; }
             }
 
+            string fieldId = "field:" + (string.IsNullOrEmpty(valueBinding) ? element.SourceLine.ToString() : valueBinding);
+            if (_preservedField != null && _preservedFieldId == fieldId)
+            {
+                var reusedGo = _preservedField;
+                _preservedField = null;
+                _preservedFieldId = null;
+                reusedGo.transform.SetParent(parent, false);
+
+                var reusedGuard = reusedGo.GetComponent<SuppressOnDestroy>();
+                var reusedInput = reusedGo.GetComponent<InputField>();
+                if (reusedInput != null && !string.Equals(reusedInput.text, currentValue, StringComparison.Ordinal))
+                {
+                    if (reusedGuard != null) reusedGuard.Suppressed = true;
+                    try { reusedInput.text = currentValue; }
+                    finally { if (reusedGuard != null) reusedGuard.Suppressed = false; }
+                }
+
+                var reusedPh = reusedGo.transform.Find("Placeholder")?.GetComponent<Text>();
+                if (reusedPh != null)
+                {
+                    reusedPh.text = hintText ?? "";
+                    reusedPh.gameObject.SetActive((reusedInput?.text ?? "").Length == 0);
+                }
+
+                if (reusedInput != null)
+                {
+                    reusedInput.onValueChanged.RemoveAllListeners();
+                    reusedInput.onValueChanged.AddListener(Capture<string>(val =>
+                    {
+                        if (reusedGuard != null && reusedGuard.Suppressed) return;
+                        MarkContinuousInput();
+                        if (reusedPh != null) reusedPh.gameObject.SetActive(val.Length == 0);
+                        if (!string.IsNullOrEmpty(valueBinding)) SetContextValue(valueBinding, val);
+                        if (!string.IsNullOrEmpty(onChanged)) ScheduleEffect(() => InvokeHandler(onChanged, val));
+                    }));
+
+                    reusedInput.onEndEdit.RemoveAllListeners();
+                    reusedInput.onEndEdit.AddListener(Capture<string>(val =>
+                    {
+                        if (reusedGuard != null && reusedGuard.Suppressed) return;
+                        if (!string.IsNullOrEmpty(valueBinding)) SetContextValue(valueBinding, val);
+                        if (!string.IsNullOrEmpty(onSubmit)) ScheduleEffect(() => InvokeHandler(onSubmit, val));
+                    }));
+                }
+
+                return;
+            }
+
             var go = new GameObject(TextFieldName(valueBinding), typeof(RectTransform));
             var guard = go.AddComponent<SuppressOnDestroy>();
-            guard.FieldId = "field:" + (string.IsNullOrEmpty(valueBinding) ? element.SourceLine.ToString() : valueBinding);
+            guard.FieldId = fieldId;
             var img = go.AddComponent<Image>();
             img.raycastTarget = true;
 
