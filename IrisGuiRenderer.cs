@@ -175,11 +175,11 @@ namespace Iris.Iml
         {
             CurrentFilePath = filePath;
             _document = _parser.Parse(filePath);
-            ProcessResources();
             _styleCache.Clear();
             _selectorStyles.Clear();
             _forEachCollections.Clear();
             _referenceCache.Clear();
+            ProcessResources();
 
             if (_hotReloadEnabled)
                 StartFileWatcher();
@@ -192,11 +192,11 @@ namespace Iris.Iml
         {
             _document = _parser.ParseContent(imlContent, basePath);
             CurrentFilePath = string.IsNullOrEmpty(basePath) ? CurrentFilePath : Path.Combine(basePath, "_generated.iml");
-            ProcessResources();
             _styleCache.Clear();
             _selectorStyles.Clear();
             _forEachCollections.Clear();
             _referenceCache.Clear();
+            ProcessResources();
         }
 
         private void ProcessResources()
@@ -1172,10 +1172,8 @@ namespace Iris.Iml
             if (changed && !string.IsNullOrEmpty(onChanged))
                 ScheduleEffect(() => InvokeHandler(onChanged, newValue));
 
-            if (newValue != null && !string.IsNullOrEmpty(onSubmit))
-                ScheduleEffect(() => InvokeHandler(onSubmit, newValue));
-
-            if (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Return)
+            if (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Return
+                && !string.IsNullOrEmpty(onSubmit))
                 ScheduleEffect(() => InvokeHandler(onSubmit, newValue ?? currentValue));
         }
 
